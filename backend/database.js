@@ -1,9 +1,12 @@
-
 const Database = require("better-sqlite3");
 const fs = require("fs");
 const path = require("path");
 
-const db = new Database(path.join(__dirname, "hospital.db"));
+const dbPath = process.env.DB_PATH || path.join(__dirname, "hospital.db");
+
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+
+const db = new Database(dbPath);
 
 db.pragma("journal_mode = WAL");
 
