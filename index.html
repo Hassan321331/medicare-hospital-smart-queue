@@ -1,0 +1,876 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Medicare Hospital - Smart Queue</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+:root{--green:#176b50;--dark:#104936;--light:#eaf4ef;--bg:#f4f8f5;--text:#20352d}
+body{background:var(--bg);color:var(--text)}
+button{cursor:pointer;border:0;border-radius:8px;padding:10px 15px;font-weight:600}
+input,select{padding:11px;border:1px solid #d6e2db;border-radius:8px;width:100%;outline:none;background:white}
+input:focus,select:focus{border-color:var(--green)}
+.login-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{background:white;padding:35px;border-radius:18px;width:100%;max-width:390px;box-shadow:0 8px 30px #153c2920}
+.login-card h2{text-align:center;color:var(--green);margin-bottom:8px}
+.login-card p{text-align:center;color:#718078;margin-bottom:25px}
+.login-card input{margin:8px 0 15px}
+.primary{background:var(--green);color:white}
+.primary:hover{background:var(--dark)}
+.secondary{background:#e7f1eb;color:var(--green)}
+.danger{background:#fde8e7;color:#b83232}
+.app{display:none;min-height:100vh}
+.sidebar{width:245px;background:var(--dark);color:white;position:fixed;top:0;bottom:0;padding:25px 16px;overflow:auto}
+.logo{font-size:23px;font-weight:bold;margin-bottom:5px}
+.logo-sub{font-size:12px;color:#c5ded1;margin-bottom:35px}
+.sidebar button{display:block;width:100%;text-align:left;background:transparent;color:#d9eee3;margin:5px 0;padding:13px}
+.sidebar button:hover,.sidebar button.active{background:#ffffff20;color:white}
+.main{margin-left:245px;padding:25px;max-width:1500px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px;gap:15px}
+.topbar h1{font-size:25px;color:var(--dark)}
+.topbar small{color:#718078}
+.logout{background:#fce9e7;color:#b83232}
+.page{display:none}
+.page.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:22px}
+.card,.panel{background:white;border-radius:13px;padding:20px;box-shadow:0 3px 14px #173c2810}
+.card small{color:#718078}
+.card h2{font-size:29px;color:var(--green);margin-top:10px}
+.panel{margin-bottom:20px}
+.panel h3{margin-bottom:18px;color:var(--dark)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+.field label{display:block;font-size:13px;margin-bottom:7px;font-weight:bold}
+.field.full{grid-column:1/-1}
+.form-actions{margin-top:18px}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{text-align:left;padding:13px 11px;border-bottom:1px solid #edf1ee;font-size:13px}
+th{background:#f0f6f2;color:var(--dark)}
+.table-wrap{overflow-x:auto}
+.status{padding:5px 9px;border-radius:20px;font-size:11px;background:#fff1d7;color:#946300}
+.status.done{background:#e0f4e7;color:#176b50}
+.wait-time{font-weight:bold;color:var(--green);white-space:nowrap}
+.highlight{background:var(--light);padding:18px;border-radius:10px}
+.highlight h2{font-size:30px;color:var(--green);margin:8px 0}
+.muted{color:#75847c;font-size:13px}
+.empty{text-align:center;padding:25px;color:#87958d}
+.search{max-width:350px;margin-bottom:15px}
+.doctor-card{border:1px solid #e1ebe4;padding:15px;border-radius:10px;margin-bottom:10px}
+.doctor-card h4{color:var(--green);margin-bottom:5px}
+.small-btn{padding:7px 10px;font-size:12px}
+.wait-badge{display:inline-block;background:#e4f3e9;color:#176b50;padding:6px 9px;border-radius:7px;font-weight:bold;white-space:nowrap}
+@media(max-width:900px){.sidebar{width:190px}.main{margin-left:190px}.cards{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){.sidebar{position:relative;width:100%;bottom:auto}.sidebar button{display:inline-block;width:auto}.logo-sub{margin-bottom:10px}.main{margin:0;padding:15px}.grid2,.form-grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}.field.full{grid-column:auto}.topbar{align-items:flex-start}.topbar h1{font-size:20px}}
+</style>
+</head>
+<body>
+
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <h2>Medicare Hospital</h2>
+    <p>Smart Queue Management System</p>
+
+    <form onsubmit="login(event)">
+      <label>Username</label>
+      <input id="username" required placeholder="Enter username">
+
+      <label>Password</label>
+      <input id="password" type="password" required placeholder="Enter password">
+
+      <button class="primary" style="width:100%;margin-top:10px" id="loginButton">Login</button>
+    </form>
+
+    <p class="muted" style="margin-top:18px">Demo Login: admin / admin123</p>
+
+    <button type="button" class="secondary" onclick="openPatientPortal()" style="width:100%;margin-top:15px">
+      Patient Portal
+    </button>
+
+    <div id="patientPortal" style="display:none;margin-top:20px;text-align:left">
+      <h3 style="color:#176b50;margin-bottom:12px">Patient Queue Portal</h3>
+
+      <label>Full Name</label>
+      <input id="portalName" placeholder="Enter your full name" style="margin:8px 0 15px">
+
+      <label>Contact Number</label>
+      <input id="portalPhone" type="tel" placeholder="Enter your registered mobile number" style="margin:8px 0 15px">
+
+      <button type="button" class="primary" onclick="checkPatientStatus()" style="width:100%">
+        Find My Details
+      </button>
+
+      <div id="portalResult" style="margin-top:15px"></div>
+
+      <button type="button" class="secondary" onclick="closePatientPortal()" style="width:100%;margin-top:10px">
+        Back to Login
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="logo">Medicare</div>
+    <div class="logo-sub">HOSPITAL MANAGEMENT</div>
+
+    <button class="active" onclick="showPage('dashboard',this)">▦ Dashboard</button>
+    <button onclick="showPage('register',this)">＋ Patient Registration</button>
+    <button onclick="showPage('queue',this)">☷ Waiting Queue</button>
+    <button onclick="showPage('records',this)">▤ Patient Records</button>
+    <button onclick="showPage('doctors',this)">⚕ Doctor Management</button>
+    <button onclick="showPage('rooms',this)">▣ Doctor Rooms</button>
+    <button onclick="showPage('reports',this)">▥ Reports</button>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="pageTitle">Dashboard</h1>
+        <small>Medicare Hospital Smart Queue System</small>
+      </div>
+      <button class="logout" onclick="logout()">Logout</button>
+    </div>
+
+    <section class="page active" id="dashboard">
+      <div class="cards">
+        <div class="card"><small>Total Patients</small><h2 id="totalPatients">0</h2></div>
+        <div class="card"><small>Waiting Patients</small><h2 id="waitingPatients">0</h2></div>
+        <div class="card"><small>Completed Patients</small><h2 id="completedPatients">0</h2></div>
+        <div class="card"><small>Total Doctors</small><h2 id="totalDoctors">0</h2></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h3>Estimated Waiting Time</h3>
+          <div class="highlight">
+            <small>Last registered patient's estimated wait</small>
+            <h2 id="dashboardWait">0 Minutes</h2>
+            <p class="muted" id="dashboardWaitNote">No patients waiting.</p>
+          </div>
+          <p class="muted" style="margin-top:12px">10 minutes are allocated per patient ahead in the queue.</p>
+        </div>
+
+        <div class="panel">
+          <h3>Current Patient</h3>
+          <div id="currentPatient" class="empty">No patient is currently being attended.</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Recent Patients</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Token</th><th>Name</th><th>Department</th><th>Status</th></tr></thead>
+            <tbody id="recentPatients"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="register">
+      <div class="panel">
+        <h3>Register New Patient</h3>
+        <form onsubmit="registerPatient(event)">
+          <div class="form-grid">
+            <div class="field">
+              <label>Patient Name</label>
+              <input id="patientName" required placeholder="Enter patient name">
+            </div>
+
+            <div class="field">
+              <label>Mobile Number (Optional)</label>
+              <input id="patientPhone" type="tel" placeholder="03XXXXXXXXX">
+            </div>
+
+            <div class="field">
+              <label>Department</label>
+              <select id="patientDepartment" required onchange="filterDoctors()">
+                <option value="">Select Department</option>
+                <option>General Physician</option>
+                <option>Cardiology</option>
+                <option>Dental</option>
+                <option>Orthopedic</option>
+                <option>Eye Specialist</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Assign Doctor (Optional)</label>
+              <select id="patientDoctor"><option value="">Select Doctor</option></select>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="primary">Register & Generate Token</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="page" id="queue">
+      <div class="panel">
+        <h3>Waiting Queue</h3>
+        <p class="muted" style="margin-bottom:15px">Each patient is allocated 10 minutes. Estimated waiting time is based on queue position.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Token</th><th>Patient</th><th>Department</th><th>Doctor</th><th>Estimated Wait</th><th>Action</th></tr></thead>
+            <tbody id="queueTable"></tbody>
+          </table>
+        </div>
+
+        <button class="primary" onclick="callNext()" style="margin-top:18px">Call Next Patient</button>
+      </div>
+    </section>
+
+    <section class="page" id="records">
+      <div class="panel">
+        <h3>Patient Records</h3>
+        <input class="search" id="searchPatient" placeholder="Search name, token or mobile..." oninput="renderPatients()">
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Token</th><th>Name</th><th>Mobile</th><th>Department</th><th>Doctor</th><th>Status</th><th>Estimated Wait</th><th>Actions</th></tr></thead>
+            <tbody id="recordsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="doctors">
+      <div class="panel">
+        <h3>Add Doctor</h3>
+        <form onsubmit="addDoctor(event)">
+          <div class="form-grid">
+            <div class="field">
+              <label>Doctor Name</label>
+              <input id="doctorName" required placeholder="Dr. Name">
+            </div>
+
+            <div class="field">
+              <label>Department</label>
+              <select id="doctorDepartment" required>
+                <option value="">Select Department</option>
+                <option>General Physician</option>
+                <option>Cardiology</option>
+                <option>Dental</option>
+                <option>Orthopedic</option>
+                <option>Eye Specialist</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label>Room Number</label>
+              <input id="doctorRoom" required placeholder="Room 01">
+            </div>
+          </div>
+
+          <button class="primary" style="margin-top:15px">Add Doctor</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>Doctors List</h3>
+        <div id="doctorsList"></div>
+      </div>
+    </section>
+
+    <section class="page" id="rooms">
+      <div class="panel">
+        <h3>Doctor Room Display</h3>
+        <div id="roomList"></div>
+      </div>
+    </section>
+
+    <section class="page" id="reports">
+      <div class="panel">
+        <h3>Hospital Reports</h3>
+
+        <div class="cards">
+          <div class="card"><small>Total Registered</small><h2 id="reportTotal">0</h2></div>
+          <div class="card"><small>Waiting</small><h2 id="reportWaiting">0</h2></div>
+          <div class="card"><small>Completed</small><h2 id="reportCompleted">0</h2></div>
+          <div class="card"><small>Departments</small><h2>5</h2></div>
+        </div>
+
+        <h3>Department Summary</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Department</th><th>Total Patients</th></tr></thead>
+            <tbody id="departmentReport"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+let patients = [];
+let doctors = [];
+let tokenCounter = 0;
+let currentPatient = null;
+let authToken = null;
+
+const API = "";
+
+async function apiRequest(url, method = "GET", body = null) {
+  const options = {
+    method,
+    headers: {
+      "Content-Type": "application/json"
+    }
+  };
+
+  if (authToken) {
+    options.headers.Authorization = "Bearer " + authToken;
+  }
+
+  if (body !== null) {
+    options.body = JSON.stringify(body);
+  }
+
+  let response;
+
+  try {
+    response = await fetch(API + url, options);
+  } catch (error) {
+    throw new Error("Cannot connect to backend. Check that the server is running.");
+  }
+
+  let data = {};
+
+  try {
+    data = await response.json();
+  } catch (error) {
+    data = {};
+  }
+
+  if (response.status === 401) {
+    authToken = null;
+    document.getElementById("app").style.display = "none";
+    document.getElementById("loginScreen").style.display = "flex";
+    throw new Error("Your session has expired. Please login again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || "Server error");
+  }
+
+  return data;
+}
+
+async function loadData() {
+  const data = await apiRequest("/api/data");
+
+  patients = data.patients || [];
+  doctors = data.doctors || [];
+  tokenCounter = data.tokenCounter || 0;
+  currentPatient = data.currentPatient || null;
+
+  refreshAll();
+}
+
+async function login(e) {
+  e.preventDefault();
+
+  const username = document.getElementById("username").value.trim();
+  const password = document.getElementById("password").value;
+  const loginButton = document.getElementById("loginButton");
+
+  loginButton.disabled = true;
+  loginButton.textContent = "Logging in...";
+
+  try {
+    const response = await fetch(API + "/api/login", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ username, password })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Invalid username or password.");
+    }
+
+    authToken = data.token;
+
+    await loadData();
+
+    document.getElementById("loginScreen").style.display = "none";
+    document.getElementById("app").style.display = "block";
+
+    document.getElementById("password").value = "";
+    showPage("dashboard", document.querySelector(".sidebar button"));
+  } catch (error) {
+    authToken = null;
+    alert(error.message);
+  } finally {
+    loginButton.disabled = false;
+    loginButton.textContent = "Login";
+  }
+}
+
+async function logout() {
+  try {
+    if (authToken) {
+      await fetch(API + "/api/logout", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + authToken
+        }
+      });
+    }
+  } catch (error) {
+    console.error("Logout request failed:", error);
+  }
+
+  authToken = null;
+  patients = [];
+  doctors = [];
+  tokenCounter = 0;
+  currentPatient = null;
+
+  document.getElementById("app").style.display = "none";
+  document.getElementById("loginScreen").style.display = "flex";
+  document.getElementById("password").value = "";
+}
+
+function showPage(page, button) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(page).classList.add("active");
+
+  document.querySelectorAll(".sidebar button").forEach(b => b.classList.remove("active"));
+
+  if (button) button.classList.add("active");
+
+  const titles = {
+    dashboard: "Dashboard",
+    register: "Patient Registration",
+    queue: "Waiting Queue",
+    records: "Patient Records",
+    doctors: "Doctor Management",
+    rooms: "Doctor Rooms",
+    reports: "Reports"
+  };
+
+  document.getElementById("pageTitle").textContent = titles[page];
+  refreshAll();
+}
+
+async function registerPatient(e) {
+  e.preventDefault();
+
+  const name = document.getElementById("patientName").value.trim();
+  const phone = document.getElementById("patientPhone").value.trim();
+  const department = document.getElementById("patientDepartment").value;
+  const doctorId = document.getElementById("patientDoctor").value;
+
+  if (!name || !department) {
+    alert("Please enter patient name and department.");
+    return;
+  }
+
+  try {
+    const saved = await apiRequest("/api/patients", "POST", {
+      name,
+      phone,
+      department,
+      doctorId
+    });
+
+    const newToken = saved.patient?.token || saved.token || "Generated";
+
+    alert(
+      "Patient registered successfully!\nYour Token Number is: " + newToken
+    );
+
+    e.target.reset();
+    await loadData();
+    showPage("queue", document.querySelectorAll(".sidebar button")[2]);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function getDoctorName(id) {
+  const doctor = doctors.find(d => String(d.id) === String(id));
+  return doctor ? doctor.name : "Not Assigned";
+}
+
+function getTokenNumber(token) {
+  const match = String(token || "").match(/(\d+)$/);
+  return match ? Number(match[1]) : 0;
+}
+
+function getWaitingPatients() {
+  return patients
+    .filter(p => p.status === "Waiting")
+    .sort((a, b) => getTokenNumber(a.token) - getTokenNumber(b.token));
+}
+
+function getWaitMinutes(patient) {
+  const waiting = getWaitingPatients();
+  const index = waiting.findIndex(p => String(p.id) === String(patient.id));
+  return index < 0 ? 0 : index * 10;
+}
+
+async function callNext() {
+  const waiting = getWaitingPatients();
+
+  if (waiting.length === 0) {
+    alert("No patients are waiting!");
+    return;
+  }
+
+  const patient = waiting[0];
+
+  try {
+    await apiRequest("/api/patients/" + encodeURIComponent(patient.id), "PUT", {
+      status: "In Progress"
+    });
+
+    await loadData();
+    alert("Now calling Token: " + patient.token);
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function callSpecific(id) {
+  try {
+    const patient = patients.find(p => String(p.id) === String(id));
+
+    if (!patient || patient.status !== "Waiting") return;
+
+    await apiRequest("/api/patients/" + encodeURIComponent(id), "PUT", {
+      status: "In Progress"
+    });
+
+    await loadData();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function deletePatient(id) {
+  if (!confirm("Are you sure you want to delete this patient?")) return;
+
+  try {
+    await apiRequest("/api/patients/" + encodeURIComponent(id), "DELETE");
+    await loadData();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function completePatient(id) {
+  try {
+    await apiRequest("/api/patients/" + encodeURIComponent(id), "PUT", {
+      status: "Completed"
+    });
+
+    await loadData();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function addDoctor(e) {
+  e.preventDefault();
+
+  const name = document.getElementById("doctorName").value.trim();
+  const department = document.getElementById("doctorDepartment").value;
+  const room = document.getElementById("doctorRoom").value.trim();
+
+  if (!name || !department || !room) return;
+
+  try {
+    await apiRequest("/api/doctors", "POST", {
+      name,
+      department,
+      room
+    });
+
+    e.target.reset();
+    await loadData();
+    alert("Doctor added successfully!");
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function deleteDoctor(id) {
+  if (!confirm("Delete this doctor?")) return;
+
+  try {
+    await apiRequest("/api/doctors/" + encodeURIComponent(id), "DELETE");
+    await loadData();
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function filterDoctors() {
+  const department = document.getElementById("patientDepartment").value;
+  const select = document.getElementById("patientDoctor");
+
+  select.innerHTML = '<option value="">Select Doctor</option>';
+
+  doctors
+    .filter(d => d.department === department)
+    .forEach(d => {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = d.name + " - " + d.room;
+      select.appendChild(option);
+    });
+}
+
+function renderDashboard() {
+  document.getElementById("totalPatients").textContent = patients.length;
+
+  document.getElementById("waitingPatients").textContent =
+    patients.filter(p => p.status === "Waiting").length;
+
+  document.getElementById("completedPatients").textContent =
+    patients.filter(p => p.status === "Completed").length;
+
+  document.getElementById("totalDoctors").textContent = doctors.length;
+
+  const waiting = getWaitingPatients();
+  const lastPatient = waiting[waiting.length - 1];
+
+  document.getElementById("dashboardWait").textContent =
+    lastPatient ? getWaitMinutes(lastPatient) + " Minutes" : "0 Minutes";
+
+  document.getElementById("dashboardWaitNote").textContent =
+    lastPatient ? "Estimated wait for " + lastPatient.name : "No patients waiting.";
+
+  const current = patients.find(p => p.status === "In Progress");
+
+  document.getElementById("currentPatient").innerHTML = current
+    ? `<div class="highlight">
+         <h2>${escapeHTML(current.name)}</h2>
+         <p>Token: ${escapeHTML(current.token)}</p>
+         <p>Department: ${escapeHTML(current.department)}</p>
+         <p>Doctor: ${escapeHTML(getDoctorName(current.doctorId))}</p>
+         <button class="primary" style="margin-top:12px" onclick="completePatient('${escapeHTML(current.id)}')">Mark Completed</button>
+       </div>`
+    : '<div class="empty">No patient is currently being attended.</div>';
+
+  const recent = [...patients].slice(-5).reverse();
+
+  document.getElementById("recentPatients").innerHTML = recent.length
+    ? recent.map(p => `
+      <tr>
+        <td>${escapeHTML(p.token)}</td>
+        <td>${escapeHTML(p.name)}</td>
+        <td>${escapeHTML(p.department)}</td>
+        <td>${escapeHTML(p.status)}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="4" class="empty">No patients registered yet.</td></tr>';
+}
+
+function renderQueue() {
+  const waiting = getWaitingPatients();
+  const tbody = document.getElementById("queueTable");
+
+  tbody.innerHTML = waiting.length
+    ? waiting.map((p, index) => `
+      <tr>
+        <td><b>${escapeHTML(p.token)}</b></td>
+        <td>${escapeHTML(p.name)}</td>
+        <td>${escapeHTML(p.department)}</td>
+        <td>${escapeHTML(getDoctorName(p.doctorId))}</td>
+        <td><span class="wait-badge">${index * 10} minutes</span></td>
+        <td><button class="primary small-btn" onclick="callSpecific('${escapeHTML(p.id)}')">Call Patient</button></td>
+      </tr>`).join("")
+    : '<tr><td colspan="6" class="empty">No patients in waiting queue.</td></tr>';
+}
+
+function renderPatients() {
+  const search = (document.getElementById("searchPatient")?.value || "").toLowerCase();
+
+  const filtered = patients.filter(p =>
+    String(p.name).toLowerCase().includes(search) ||
+    String(p.token).toLowerCase().includes(search) ||
+    String(p.phone || "").toLowerCase().includes(search)
+  );
+
+  document.getElementById("recordsTable").innerHTML = filtered.length
+    ? filtered.map(p => `
+      <tr>
+        <td>${escapeHTML(p.token)}</td>
+        <td>${escapeHTML(p.name)}</td>
+        <td>${escapeHTML(p.phone || "-")}</td>
+        <td>${escapeHTML(p.department)}</td>
+        <td>${escapeHTML(getDoctorName(p.doctorId))}</td>
+        <td><span class="status ${p.status === "Completed" ? "done" : ""}">${escapeHTML(p.status)}</span></td>
+        <td>${p.status === "Waiting" ? getWaitMinutes(p) + " min" : "-"}</td>
+        <td>
+          ${p.status === "In Progress" ? `<button class="secondary small-btn" onclick="completePatient('${escapeHTML(p.id)}')">Complete</button>` : ""}
+          <button class="danger small-btn" onclick="deletePatient('${escapeHTML(p.id)}')">Delete</button>
+        </td>
+      </tr>`).join("")
+    : '<tr><td colspan="8" class="empty">No patient records found.</td></tr>';
+}
+
+function renderDoctors() {
+  document.getElementById("doctorsList").innerHTML = doctors.length
+    ? doctors.map(d => `
+      <div class="doctor-card">
+        <h4>${escapeHTML(d.name)}</h4>
+        <p>${escapeHTML(d.department)} | ${escapeHTML(d.room)}</p>
+        <button class="danger small-btn" style="margin-top:10px" onclick="deleteDoctor('${escapeHTML(d.id)}')">Delete Doctor</button>
+      </div>`).join("")
+    : '<div class="empty">No doctors added yet.</div>';
+}
+
+function renderRooms() {
+  document.getElementById("roomList").innerHTML = doctors.length
+    ? doctors.map(d => {
+        const current = patients.find(p =>
+          String(p.doctorId) === String(d.id) && p.status === "In Progress"
+        );
+
+        return `
+          <div class="doctor-card">
+            <h4>${escapeHTML(d.name)}</h4>
+            <p>Department: ${escapeHTML(d.department)}</p>
+            <p>Room: <b>${escapeHTML(d.room)}</b></p>
+            <p style="margin-top:8px">Current Patient:
+              <b>${current ? escapeHTML(current.name) : "No patient"}</b>
+            </p>
+          </div>`;
+      }).join("")
+    : '<div class="empty">No doctor rooms available.</div>';
+}
+
+function renderReports() {
+  const waiting = patients.filter(p => p.status === "Waiting").length;
+  const completed = patients.filter(p => p.status === "Completed").length;
+
+  document.getElementById("reportTotal").textContent = patients.length;
+  document.getElementById("reportWaiting").textContent = waiting;
+  document.getElementById("reportCompleted").textContent = completed;
+
+  const departments = [
+    "General Physician", "Cardiology", "Dental", "Orthopedic", "Eye Specialist"
+  ];
+
+  document.getElementById("departmentReport").innerHTML =
+    departments.map(dept => `
+      <tr>
+        <td>${escapeHTML(dept)}</td>
+        <td>${patients.filter(p => p.department === dept).length}</td>
+      </tr>`).join("");
+}
+
+function refreshAll() {
+  renderDashboard();
+  renderQueue();
+  renderPatients();
+  renderDoctors();
+  renderRooms();
+  renderReports();
+  filterDoctors();
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+function openPatientPortal() {
+  document.querySelector("#loginScreen form").style.display = "none";
+  document.getElementById("patientPortal").style.display = "block";
+}
+
+function closePatientPortal() {
+  document.getElementById("patientPortal").style.display = "none";
+  document.querySelector("#loginScreen form").style.display = "block";
+  document.getElementById("portalName").value = "";
+  document.getElementById("portalPhone").value = "";
+  document.getElementById("portalResult").innerHTML = "";
+}
+
+async function checkPatientStatus() {
+  const name = document.getElementById("portalName").value.trim();
+  const phone = document.getElementById("portalPhone").value.trim();
+  const result = document.getElementById("portalResult");
+
+  if (!name || !phone) {
+    result.innerHTML = '<p style="color:red">Please enter your full name and contact number.</p>';
+    return;
+  }
+
+  result.innerHTML = '<p class="muted">Searching your record...</p>';
+
+  try {
+    const response = await fetch(API + "/api/patient-status", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ name, phone })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      result.innerHTML = `
+        <div class="highlight">
+          <p style="color:#b83232;font-weight:bold">${escapeHTML(data.message || "Record not found.")}</p>
+          <p class="muted">Please check your registered name and contact number.</p>
+        </div>`;
+      return;
+    }
+
+    const patient = data.patient;
+
+    let statusText = patient.status;
+
+    if (patient.status === "Waiting") {
+      statusText = "Waiting";
+    } else if (patient.status === "In Progress") {
+      statusText = "Your turn! Please visit your doctor.";
+    } else if (patient.status === "Completed") {
+      statusText = "Consultation Completed";
+    }
+
+    result.innerHTML = `
+      <div class="highlight">
+        <h3 style="color:#176b50">Your Patient Details</h3>
+        <p><b>Name:</b> ${escapeHTML(patient.name)}</p>
+        <p><b>Token Number:</b> ${escapeHTML(patient.token)}</p>
+        <p><b>Department:</b> ${escapeHTML(patient.department)}</p>
+        <p><b>Doctor:</b> ${escapeHTML(data.doctorName || "Not Assigned")}</p>
+        <p><b>Queue Position:</b> ${data.queuePosition === null ? "-" : data.queuePosition}</p>
+        <p><b>Patients Ahead:</b> ${data.queuePosition === null ? "-" : data.patientsAhead}</p>
+        <p><b>Estimated Waiting Time:</b> ${data.queuePosition === null ? "-" : data.estimatedWait + " minutes"}</p>
+        <p><b>Status:</b> ${escapeHTML(statusText)}</p>
+      </div>
+      <button class="secondary" onclick="checkPatientStatus()" style="width:100%;margin-top:10px">
+        Refresh Queue Status
+      </button>
+    `;
+  } catch (error) {
+    result.innerHTML = '<p style="color:red">Unable to connect to the server. Please try again.</p>';
+  }
+}
+
+console.log("Smart Queue Frontend Loaded");
+</script>
+</body>
+</html>
